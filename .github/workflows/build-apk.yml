@@ -1,0 +1,87 @@
+name: Build release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-37-ext1" \
+            "build-tools;37.0.0" \
+            "ndk;27.2.12479018"
+
+      - name: Create temporary release signing key
+        working-directory: android/CyanBridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/cyanbridge-release.jks"
+          password="$(openssl rand -hex 32)"
+          keytool -genkeypair \
+            -noprompt \
+            -keystore "$keystore" \
+            -storetype JKS \
+            -storepass "$password" \
+            -keypass "$password" \
+            -alias github-actions \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=CyanBridge GitHub Actions"
+          chmod 600 "$keystore"
+          {
+            printf 'storeFile=%s\n' "$keystore"
+            printf 'storePassword=%s\n' "$password"
+            printf 'keyAlias=github-actions\n'
+            printf 'keyPassword=%s\n' "$password"
+          } > keystore.properties
+          chmod 600 keystore.properties
+
+      - name: Assemble release APK
+        working-directory: android/CyanBridge
+        run: ./gradlew --no-daemon --stacktrace -PreleaseWithoutNpu=true :app:assembleRelease
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="android/CyanBridge/app/build/outputs/apk/release/app-release.apk"
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyanbridge-release-${{ github.run_number }}
+          path: android/CyanBridge/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove temporary signing files
+        if: always()
+        shell: bash
+        run: |
+          rm -f android/CyanBridge/keystore.properties "$RUNNER_TEMP/cyanbridge-release.jks"
