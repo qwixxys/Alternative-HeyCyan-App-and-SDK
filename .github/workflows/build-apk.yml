@@ -41,7 +41,7 @@ jobs:
           } >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platforms;android-37-ext1" \
+            "platforms;android-37.1" \
             "build-tools;37.0.0" \
             "ndk;27.2.12479018"
 
