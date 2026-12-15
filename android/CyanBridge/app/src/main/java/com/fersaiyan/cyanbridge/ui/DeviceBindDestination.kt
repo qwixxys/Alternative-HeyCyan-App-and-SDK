@@ -72,6 +72,7 @@ class DeviceBindDestination : NavScreen() {
     private val handler = Handler(Looper.getMainLooper())
     private val deviceList = mutableListOf<ScannedDevice>()
     private val bleScanCallback = BleCallback()
+    private var showAllBluetoothDevices = false
 
     /** Not retained across recreation: the scan records behind its devices live in [deviceList]. */
     private val viewModel = DeviceBindViewModel()
@@ -104,7 +105,7 @@ class DeviceBindDestination : NavScreen() {
                 ?.takeIf(BluetoothAdapter::checkBluetoothAddress) ?: return
             if (runCatching { device.type }.getOrNull() == BluetoothDevice.DEVICE_TYPE_LE) return
             val name = runCatching { intent.getStringExtra(BluetoothDevice.EXTRA_NAME) ?: device.name }.getOrNull()
-            if (!BleDeviceClassifier.isClassicGlassesName(name)) return
+            if (!showAllBluetoothDevices && !BleDeviceClassifier.isClassicGlassesName(name)) return
             val rssi = runCatching { intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, 0).toInt() }.getOrDefault(0)
             upsertDevice(address, name, rssi, connectionAddress = address)
         }
@@ -125,6 +126,10 @@ class DeviceBindDestination : NavScreen() {
             DeviceBindScreen(
                 devices = viewModel.devices,
                 isScanning = viewModel.isScanning,
+                onShowAllBluetoothDevicesChange = { showAll ->
+                    showAllBluetoothDevices = showAll
+                    if (showAll) startScan()
+                },
                 connectingDevice = viewModel.connectingDevice,
                 selectedClass = viewModel.selectedClass,
                 onScan = ::startScan,
@@ -666,7 +671,7 @@ class DeviceBindDestination : NavScreen() {
     @SuppressLint("MissingPermission")
     private fun addBondedClassicGlasses() {
         val bonded = runCatching { BluetoothAdapter.getDefaultAdapter()?.bondedDevices.orEmpty() }.getOrDefault(emptySet())
-        bonded.filter { BleDeviceClassifier.isClassicGlassesName(it.name) }
+        bonded.filter { showAllBluetoothDevices || BleDeviceClassifier.isClassicGlassesName(it.name) }
             .forEach { upsertDevice(it.address, it.name, rssi = 0, connectionAddress = it.address) }
     }
 
@@ -766,11 +771,15 @@ class DeviceBindDestination : NavScreen() {
             manufacturerData,
         )
         val isAr99 = mac.uppercase() in ar99Advertisements
-        if (sanitizedName == null && detectedClass == DeviceClass.UNKNOWN && !isAr99) return
+        if (sanitizedName == null && detectedClass == DeviceClass.UNKNOWN && !isAr99 && !showAllBluetoothDevices) return
 
         val newDevice = ScannedDevice(
             macAddress = mac,
-            advertisedName = sanitizedName ?: (if (isAr99) DeviceClass.XINGYI_AR99 else detectedClass).displayName(),
+            advertisedName = sanitizedName ?: when {
+                isAr99 -> DeviceClass.XINGYI_AR99.displayName()
+                detectedClass != DeviceClass.UNKNOWN -> detectedClass.displayName()
+                else -> null
+            },
             rssi = rssi,
             serviceUuids = scanRecord?.serviceUuids.orEmpty(),
         )
