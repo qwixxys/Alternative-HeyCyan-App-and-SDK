@@ -53,6 +53,7 @@ import com.fersaiyan.cyanbridge.shared.devices.DeviceClass
 import com.fersaiyan.cyanbridge.shared.devices.ScannedDevice
 import com.fersaiyan.cyanbridge.shared.generated.resources.*
 import com.fersaiyan.cyanbridge.shared.ui.accessible.AccessibleDeviceBindScreen
+import com.fersaiyan.cyanbridge.shared.ui.accessible.SwitchCard
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,11 +98,21 @@ fun DeviceBindScreen(
     onBack: () -> Unit,
     /** Accessible mode: glasses only, one tap to connect (AccessibleDeviceBindScreen). */
     accessible: Boolean = AccessibleMode.isOn,
+    onShowAllBluetoothDevicesChange: (Boolean) -> Unit = {},
 ) {
+    var showAllBluetoothDevices by remember { mutableStateOf(false) }
+    val visibleDevices = devices.filter {
+        showAllBluetoothDevices || it.detectedClass != DeviceClass.UNKNOWN
+    }
     if (accessible) {
         AccessibleDeviceBindScreen(
             devices = devices,
             isScanning = isScanning,
+            showAllBluetoothDevices = showAllBluetoothDevices,
+            onShowAllBluetoothDevicesChange = {
+                showAllBluetoothDevices = it
+                onShowAllBluetoothDevicesChange(it)
+            },
             onScan = onScan,
             onPairMetaGlasses = onPairMetaGlasses,
             onSelectDevice = onSelectDevice,
@@ -154,6 +165,18 @@ fun DeviceBindScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
+                SwitchCard(
+                    title = stringResource(Res.string.device_bind_show_all_bluetooth_devices),
+                    body = null,
+                    checked = showAllBluetoothDevices,
+                    onCheckedChange = {
+                        showAllBluetoothDevices = it
+                        onShowAllBluetoothDevicesChange(it)
+                    },
+                    testTag = "device_bind_show_all_bluetooth_devices",
+                )
+            }
+            item {
                 Button(
                     onClick = onScan,
                     modifier = Modifier
@@ -183,7 +206,7 @@ fun DeviceBindScreen(
                     }
                 }
             }
-            if (devices.isEmpty()) {
+            if (visibleDevices.isEmpty()) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -208,7 +231,7 @@ fun DeviceBindScreen(
                     }
                 }
             } else {
-                items(devices, key = { it.macAddress }) { device ->
+                items(visibleDevices, key = { it.macAddress }) { device ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.extraLarge,
@@ -231,6 +254,13 @@ fun DeviceBindScreen(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
+                                if (device.detectedClass == DeviceClass.UNKNOWN) {
+                                    Text(
+                                        text = "${device.macAddress} · ${localizedDeviceClass(device.detectedClass)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -1,4 +1,5 @@
 <resources>
+    <string name="device_bind_show_all_bluetooth_devices">Mostrar todos os dispositivos Bluetooth</string>
     <string name="nav_glasses">Óculos</string>
     <string name="nav_chats">Conversas</string>
     <string name="nav_media">Mídia</string>

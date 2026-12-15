@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.fersaiyan.cyanbridge.shared.devices.DeviceClass
@@ -26,6 +25,8 @@ import org.jetbrains.compose.resources.stringResource
 fun AccessibleDeviceBindScreen(
     devices: List<ScannedDevice>,
     isScanning: Boolean,
+    showAllBluetoothDevices: Boolean,
+    onShowAllBluetoothDevicesChange: (Boolean) -> Unit,
     onScan: () -> Unit,
     onPairMetaGlasses: (() -> Unit)?,
     onSelectDevice: (ScannedDevice) -> Unit,
@@ -35,7 +36,6 @@ fun AccessibleDeviceBindScreen(
     onBack: () -> Unit,
 ) {
     var askingTypeFor by remember { mutableStateOf<ScannedDevice?>(null) }
-    var showOthers by rememberSaveable { mutableStateOf(false) }
 
     fun connectAs(device: ScannedDevice, type: DeviceClass) {
         onSelectDevice(device)
@@ -105,11 +105,11 @@ fun AccessibleDeviceBindScreen(
         SwitchCard(
             title = pluralStringResource(Res.plurals.a11y_search_show_others, others.size, others.size),
             body = null,
-            checked = showOthers,
-            onCheckedChange = { showOthers = it },
+            checked = showAllBluetoothDevices,
+            onCheckedChange = onShowAllBluetoothDevicesChange,
             testTag = "a11y_show_others",
         )
-        if (showOthers) {
+        if (showAllBluetoothDevices) {
             others.forEach { device ->
                 BigButton(
                     label = deviceName(device),
@@ -138,5 +138,10 @@ private fun deviceHint(device: ScannedDevice): String {
         },
     )
     val type = device.effectiveSelectedClass().takeIf { it != DeviceClass.UNKNOWN }?.let { localizedDeviceClass(it) }
-    return if (type == null) signal else "$type. $signal"
+    val unknownDetails = if (device.detectedClass == DeviceClass.UNKNOWN) {
+        "${device.macAddress}. ${localizedDeviceClass(DeviceClass.UNKNOWN)}. "
+    } else {
+        ""
+    }
+    return "$unknownDetails${type?.let { "$it. " }.orEmpty()}$signal"
 }

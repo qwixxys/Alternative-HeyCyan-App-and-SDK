@@ -7,14 +7,24 @@ import kotlin.test.assertEquals
 class HeyCyanModelNameTest {
     @Test
     fun modelNamesFromTheFieldAreHeyCyan() {
-        listOf("M02S_CA12", "M02_3300", "A02S_1F3B", "CY 01_84CA").forEach { name ->
+        listOf(
+            "H03_A4FF",
+            "H03_1234",
+            "M02S_CA12",
+            "M02_1234",
+            "M02_3300",
+            "A02S_1234",
+            "A02S_1F3B",
+            "CY 01_1234",
+            "CY 01_84CA",
+        ).forEach { name ->
             assertEquals(DeviceClass.HEY_CYAN, BleDeviceClassifier.guessDeviceClass(name), name)
         }
     }
 
     @Test
     fun lookalikeNamesStayUnknown() {
-        listOf("XM02S_1234", "M023_1234", "CY01 speaker").forEach { name ->
+        listOf("XM02S_1234", "M023_1234", "CY01 speaker", "Meta Quest 3").forEach { name ->
             assertEquals(DeviceClass.UNKNOWN, BleDeviceClassifier.guessDeviceClass(name), name)
         }
     }

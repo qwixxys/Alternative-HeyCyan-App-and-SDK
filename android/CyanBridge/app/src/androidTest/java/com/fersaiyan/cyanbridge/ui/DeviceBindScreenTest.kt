@@ -61,6 +61,45 @@ class DeviceBindScreenTest {
     }
 
     @Test
+    fun allBluetoothDevicesSwitchShowsUnknownDeviceDetailsAndAllowsSelection() {
+        val mac = "AA:BB:CC:DD:EE:FF"
+        var selected = false
+        composeRule.setContent {
+            CyanBridgeTheme {
+                DeviceBindScreen(
+                    devices = listOf(
+                        ScannedDevice(
+                            macAddress = mac,
+                            advertisedName = "H03_A4FF",
+                            rssi = -54,
+                            detectedClass = DeviceClass.UNKNOWN,
+                            selectedClass = null,
+                            userOverridden = false,
+                        ),
+                    ),
+                    isScanning = false,
+                    connectingDevice = null,
+                    selectedClass = DeviceClass.HEY_CYAN,
+                    onScan = {},
+                    onPairMetaGlasses = {},
+                    onSelectDevice = { selected = true },
+                    onSelectedClassChange = {},
+                    onConfirmConnection = {},
+                    onDismissConnection = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("H03_A4FF").assertCountEquals(0)
+        composeRule.onNodeWithText("Show all Bluetooth devices").performClick()
+        composeRule.onNodeWithText("H03_A4FF").assertExists()
+        composeRule.onNodeWithText("$mac · Unknown").assertExists()
+        composeRule.onNodeWithText("Connect").performClick()
+        composeRule.runOnIdle { assertTrue(selected) }
+    }
+
+    @Test
     fun pairMetaButtonLaunchesDedicatedFlow() {
         var clicked = false
         composeRule.setContent {
